@@ -33,6 +33,34 @@ class ActivitySignupAndUnregisterTests(unittest.TestCase):
             activities_response.json()["Soccer Team"]["participants"],
         )
 
+    def test_signup_rejects_duplicate_student_without_changing_participants(self):
+        participants_before = activities["Soccer Team"]["participants"].copy()
+
+        response = self.client.post(
+            "/activities/Soccer%20Team/signup",
+            params={"email": "student@mergington.edu"},
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["detail"], "Student is already signed up")
+        self.assertEqual(
+            activities["Soccer Team"]["participants"],
+            participants_before,
+        )
+
+    def test_signup_rejects_unknown_activity(self):
+        response = self.client.post(
+            "/activities/Unknown%20Activity/signup",
+            params={"email": "newstudent@mergington.edu"},
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json()["detail"], "Activity not found")
+        self.assertEqual(
+            activities["Soccer Team"]["participants"],
+            ["student@mergington.edu", "another@mergington.edu"],
+        )
+
     def test_unregister_removes_student(self):
         response = self.client.delete(
             "/activities/Soccer%20Team/signup",
@@ -49,7 +77,9 @@ class ActivitySignupAndUnregisterTests(unittest.TestCase):
             ["another@mergington.edu"],
         )
 
-    def test_unregister_rejects_student_not_signed_up(self):
+    def test_unregister_rejects_student_not_signed_up_without_changing_participants(self):
+        participants_before = activities["Soccer Team"]["participants"].copy()
+
         response = self.client.delete(
             "/activities/Soccer%20Team/signup",
             params={"email": "missing@mergington.edu"},
@@ -57,8 +87,14 @@ class ActivitySignupAndUnregisterTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["detail"], "Student is not signed up")
+        self.assertEqual(
+            activities["Soccer Team"]["participants"],
+            participants_before,
+        )
 
-    def test_unregister_rejects_unknown_activity(self):
+    def test_unregister_rejects_unknown_activity_without_changing_participants(self):
+        participants_before = activities["Soccer Team"]["participants"].copy()
+
         response = self.client.delete(
             "/activities/Unknown%20Activity/signup",
             params={"email": "student@mergington.edu"},
@@ -66,6 +102,10 @@ class ActivitySignupAndUnregisterTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json()["detail"], "Activity not found")
+        self.assertEqual(
+            activities["Soccer Team"]["participants"],
+            participants_before,
+        )
 
 
 if __name__ == "__main__":
